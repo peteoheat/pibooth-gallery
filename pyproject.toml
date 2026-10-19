@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pibooth-gallery"
+dynamic = ["version"]
+description = "pibooth plugin: thumbnails, thumbs.json manifest and static web gallery for event photobooths"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "peteoheat" }]
+requires-python = ">=3.7"
+keywords = ["pibooth", "photobooth", "raspberrypi", "gallery", "thumbnails", "plugin"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Other Environment",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Graphics",
+]
+dependencies = [
+    "pibooth>=2.0.0",
+    "Pillow",
+]
+
+[project.urls]
+Homepage = "https://github.com/peteoheat/pibooth-gallery"
+Issues = "https://github.com/peteoheat/pibooth-gallery/issues"
+
+# pibooth discovers pip-installed plugins through this entry-point group.
+[project.entry-points.pibooth]
+pibooth_gallery = "pibooth_gallery"
+
+[tool.setuptools]
+py-modules = ["pibooth_gallery"]
+
+[tool.setuptools.dynamic]
+version = { attr = "pibooth_gallery.__version__" }

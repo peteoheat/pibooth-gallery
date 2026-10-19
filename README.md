@@ -1,194 +1,183 @@
-pibooth-gallery
-========================
+# pibooth-gallery
 
-A plugin for [pibooth](https://github.com/pibooth/pibooth) that automatically
-creates thumbnails, maintains a gallery manifest (``thumbs.json``), and optionally
-generates a static HTML gallery page for each event.  
-It is designed to integrate cleanly with other [plugins pibooth-rclone-upload](https://github.com/peteoheat/pibooth-rclone-upload) and my fork of [pibooth-qrcode](https://github.com/peteoheat/pibooth-qrcode).
+A plugin for [pibooth](https://github.com/pibooth/pibooth) that, after each final picture is saved:
 
-The combination of these the plugins, enables a workflow where:
-1. Final images are uploaded to a website or S3 bucket to be made available via a browser
-2. QR codes are created and uploaded with the final image, that will enable direct download of the image
-3. An image gallery is available via the browser that will scroll through all uploaded images for an event
+1. creates a thumbnail,
+2. creates/updates a `thumbs.json` manifest next to the pictures (newest first, with an optional QR code entry),
+3. optionally copies a static gallery HTML template beside the pictures as `gallery.html`.
 
-Optionally: [gallery-protect](https://github.com/peteoheat/gallery-protect) is a worker for Cloudflare that will password protect the gallery to ensure that only those with whom the password is shared can view/download images from the web gallery.
+It is designed to work with [pibooth-rclone-upload](https://github.com/peteoheat/pibooth-rclone-upload) (uploads the picture folder to a web host or S3) and my fork of [pibooth-qrcode](https://github.com/peteoheat/pibooth-qrcode).
 
-This plugin requires **Pillow (PIL)**.
+Together they give you a workflow where:
 
-Features
---------
+1. Final images are uploaded to a website or S3 bucket and are viewable in a browser.
+2. QR codes are created and uploaded with each image, enabling direct download.
+3. A web gallery lets guests scroll through all uploaded images for an event.
 
-* Automatically generates a thumbnail for every final saved picture.
-* Configurable thumbnail size, quality, suffix, and output folder.
-* Creates or updates a ``thumbs.json`` manifest containing:
-  
-  - Thumbnail path or URL  
-  - Full-size image path or URL  
-  - Optional QR code path or URL  
+Optionally, [gallery-protect](https://github.com/peteoheat/gallery-protect) is a Cloudflare worker that password-protects the gallery so only people with the password can view/download images.
 
-* Supports optional ``gallery_template.html`` → ``gallery.html`` generation.
-* Integrates with QR code plugins without modifying ``pibooth.cfg``.
-* Provides attributes to other plugins:
+## Installation
 
-  - ``previous_picture_file``  
-  - ``previous_thumbnail_file``  
-  - ``previous_picture_files`` (list)
+Requires Python 3.7+, `pibooth` and `Pillow` (both installed automatically by pip).
 
-* Robust handling of race conditions when QR codes are generated asynchronously.
-* Atomic writes for manifest updates to avoid corruption.
+The plugin must be installed **into the same Python environment that pibooth runs from**. pibooth discovers it automatically through its `pibooth` entry point, so no extra configuration is needed to load it.
 
-Installation
-------------
+### Raspberry Pi OS Bookworm / Trixie (virtual environment)
 
-Install via pip:
+Since Bookworm, Raspberry Pi OS marks the system Python as "externally managed" (PEP 668), so `pip install` outside a virtual environment fails with `error: externally-managed-environment`. Do **not** work around this with `--break-system-packages`; install into the virtual environment that pibooth uses instead.
 
-    pip install pibooth-gallery
+1. Activate the virtual environment pibooth is installed in. Use whatever path you created it at; `~/venv` is used here as an example:
 
-Or clone into your pibooth plugins directory:
+   ```bash
+   source ~/venv/bin/activate
+   ```
 
-    git clone https://github.com/peteoheat/pibooth-gallery.git
+   Your prompt should now start with `(venv)`. To check that this is the right environment, `pip show pibooth` should print pibooth's details.
 
-Configuration
--------------
+   If you have not set up pibooth yet, create the environment first. `--system-site-packages` lets it use the Raspberry Pi camera libraries (`picamera2`) installed by apt:
 
-All configuration options live under the ``[GALLERY]`` section of ``pibooth.cfg``.
+   ```bash
+   python3 -m venv --system-site-packages ~/venv
+   source ~/venv/bin/activate
+   pip install pibooth
+   ```
 
-Example:
+2. Install the plugin from PyPI:
 
-    [GALLERY]
-    GALLERY_ENABLED = yes
-    GALLERY_SIZE = 300x300
-    GALLERY_SUFFIX = _thumb
-    GALLERY_QUALITY = 85
-    GALLERY_OUTPUT_FOLDER =
-    GALLERY_KEEP_ASPECT = yes
+   ```bash
+   pip install pibooth-gallery
+   ```
 
-    GALLERY_UPDATE_MANIFEST = yes
-    GALLERY_MANIFEST_NAME = thumbs.json
-    GALLERY_MANIFEST_INCLUDE_BASE_URL = yes
+3. Check that pibooth sees it:
 
-    GALLERY_TEMPLATE = /home/pi/gallery_template.html
-    GALLERY_OUTPUT = gallery.html
+   ```bash
+   pibooth --diagnostic
+   ```
 
-    GALLERY_BASE_URL = https://example.com/event123/
-    GALLERY_QRCODE_WAIT_SECONDS = 1.0
+   or start pibooth and look for `pibooth_gallery` in the loaded plugins list in the log.
 
-Configuration Options
----------------------
+To upgrade later (with the environment activated):
 
-Thumbnail Options
-~~~~~~~~~~~~~~~~~
+```bash
+pip install --upgrade pibooth-gallery
+```
 
-GALLERY_ENABLED
-    Enable or disable the plugin. Default: yes
+If pibooth is launched automatically (autostart, systemd, cron), make sure the launcher uses the venv's interpreter, e.g. `~/venv/bin/pibooth`, otherwise the plugin will not be found.
 
-GALLERY_SIZE
-    Thumbnail size in WxH format. Default: 300x300
+### Other systems
 
-GALLERY_SUFFIX 
-    Suffix appended to thumbnail filenames. Default: _thumb
+```bash
+pip install pibooth-gallery
+```
 
-GALLERY_QUALITY
-    JPEG quality (1–100). Default: 85
+(inside a virtual environment, or on a system where pip is not externally managed).
 
-GALLERY_OUTPUT_FOLDER
-    Optional subfolder for thumbnails relative to the image directory.
+### From source
 
-GALLERY_KEEP_ASPECT
-    Preserve aspect ratio when resizing. Default: yes
+```bash
+git clone https://github.com/peteoheat/pibooth-gallery.git
+pip install ./pibooth-gallery
+```
 
-Manifest Options
-~~~~~~~~~~~~~~~~
+### Gallery HTML templates
 
-GALLERY_UPDATE_MANIFEST
-    Enable writing/updating thumbs.json. Default: yes
+The HTML templates (`plain_gallery_template.html`, `seasonal_snowflake_gallery_auto_update_template.html`, `candy_cane_lane_gallery.html`) are not installed into Python's site-packages. Download the one you want from the [GitHub repository](https://github.com/peteoheat/pibooth-gallery), edit the event-specific values in it (e.g. `IMAGE_HOST_BASE`, titles), and point `template` at it in `pibooth.cfg`.
 
-GALLERY_MANIFEST_NAME
-    Filename for the manifest. Default: thumbs.json
+## Configuration
 
-GALLERY_MANIFEST_INCLUDE_BASE_URL 
-    Prefix entries with GALLERY_BASE_URL (or DOWNLOADER.base_url). Default: yes
+After the first run, pibooth adds a `[GALLERY]` section to `~/.config/pibooth/pibooth.cfg` (you can also edit it with `pibooth --config`). Option names are lower case; there is no "enable" option. To disable the plugin, list `pibooth_gallery` in `[GENERAL]` `plugins_disabled`.
 
-Gallery HTML Options
-~~~~~~~~~~~~~~~~~~~~
+```ini
+[GALLERY]
+size = 300x300
+suffix = _thumb
+quality = 85
+output_folder =
+keep_aspect = True
 
-GALLERY_TEMPLATE
-    Optional path to gallery_template.html
+update_manifest = True
+manifest_name = thumbs.json
+manifest_include_base_url = True
 
-GALLERY_OUTPUT
-    Output filename (written next to images). Default: gallery.html
+template = /home/pi/gallery_template.html
+output = gallery.html
 
-Base URL
-~~~~~~~~
+base_url = https://example.com/event123/
+```
 
-GALLERY_BASE_URL 
-    Optional base URL for manifest entries and gallery links.  
-    Falls back to DOWNLOADER.base_url if not set.
+| Option | Default | Description |
+|---|---|---|
+| `size` | `300x300` | Thumbnail size as `WxH`. |
+| `suffix` | `_thumb` | Suffix appended to the thumbnail filename. |
+| `quality` | `85` | JPEG quality for thumbnails. |
+| `output_folder` | *(empty)* | Optional subfolder for thumbnails. Leave empty when using pibooth-rclone-upload, which does not upload subfolders. |
+| `keep_aspect` | `True` | Keep the aspect ratio when resizing. |
+| `update_manifest` | `True` | Create/update the manifest after each picture. |
+| `manifest_name` | `thumbs.json` | Manifest filename, written next to the pictures. |
+| `manifest_include_base_url` | `True` | Prefix manifest entries with `base_url`. |
+| `template` | *(empty)* | Optional path to a gallery HTML template to copy beside the pictures. |
+| `output` | `gallery.html` | Filename for the copied template. |
+| `base_url` | *(empty)* | Base URL for manifest entries. Falls back to `[DOWNLOADER]` `base_url`. |
 
-QR Code Integration
-~~~~~~~~~~~~~~~~~~~
+### QR code integration
 
-The plugin **does not add or modify** any [QRCODE] settings.
+This plugin never adds or modifies `[QRCODE]` settings. To find a picture's QR code it uses, in order:
 
-If a QR code plugin is installed and configured, pibooth-gallery will:
+1. the `qrcode_path` recorded in pibooth's picture metadata, then
+2. `<picture name><suffix>.<ext>` (from `[QRCODE]` `suffix`/`ext`, default `_qrcode` / `png`), searched in `[QRCODE]` `save_path`, the `[GENERAL]` `directory` entries, then the picture's own folder.
 
-* Detect QR code files using common attributes (qrcode_file, qrcode_path…)
-* Or construct the expected filename using:
+The QR image is already on disk when this plugin runs, so no waiting is needed.
 
-  - suffix (default: _qrcode)  
-  - ext (default: png)  
-  - save_path (if provided)
+## How it works
 
-* Wait briefly (configurable) for the QR code file to appear.
+1. pibooth saves the final picture.
+2. On leaving the processing state, pibooth-gallery (running before other plugins, so uploaders see its output):
+   * creates the thumbnail,
+   * sets `previous_thumbnail_file` on the pibooth app for other plugins,
+   * updates or creates `thumbs.json`,
+   * optionally writes `gallery.html` from the template.
+3. All files are written atomically, so an uploader never sees a partial file. A corrupt manifest is moved to `thumbs.json.bak` rather than overwritten. Errors are logged and never interrupt pibooth.
 
-Workflow
---------
+## Manifest format
 
-1. User finishes a photo session.
-2. pibooth saves the final composite image.
-3. pibooth-gallery:
+`thumbs.json` is a list, newest first:
 
-   * Locates the saved image.
-   * Generates a thumbnail.
-   * Updates previous_* attributes for other plugins.
-   * Waits briefly for a QR code file (if enabled).
-   * Updates or creates thumbs.json.
-   * Optionally writes gallery.html from a template.
+```json
+[
+  {
+    "thumb": "IMG_001_thumb.jpg",
+    "full": "IMG_001.jpg",
+    "filename": "IMG_001.jpg",
+    "qrcode": "IMG_001_qrcode.png"
+  }
+]
+```
 
-4. Other plugins (e.g., uploaders) can immediately use:
+With `manifest_include_base_url = True` and a `base_url`, `thumb`, `full` and `qrcode` become absolute URLs such as `https://example.com/event123/IMG_001.jpg`.
 
-   * previous_picture_file
-   * previous_thumbnail_file
-   * previous_picture_files
+## Publishing to PyPI (maintainers)
 
-Manifest Format
----------------
+The package version comes from `__version__` in `pibooth_gallery.py`.
 
-Example thumbs.json entry:
+```bash
+# 1. bump __version__ in pibooth_gallery.py, commit and tag
+python -m pip install --upgrade build twine
+python -m build                 # creates dist/*.tar.gz and dist/*.whl
+python -m twine check dist/*
 
-.. code-block:: json
+# 2. optional dry run on TestPyPI
+python -m twine upload --repository testpypi dist/*
 
-    {
-      "thumb": "thumbs/IMG_001_thumb.jpg",
-      "full": "IMG_001.jpg",
-      "filename": "IMG_001.jpg",
-      "qrcode": "IMG_001_qrcode.png"
-    }
+# 3. publish (use a PyPI API token: username __token__)
+python -m twine upload dist/*
+```
 
-If GALLERY_MANIFEST_INCLUDE_BASE_URL = yes:
+PyPI never allows a version to be re-uploaded, so bump the version for every release.
 
-    {
-      "thumb": "https://example.com/event/thumbs/IMG_001_thumb.jpg",
-      "full": "https://example.com/event/IMG_001.jpg",
-      "filename": "IMG_001.jpg"
-    }
+## Contributing
 
-Contributing
-------------
+Pull requests are welcome. Please open an issue for feature requests or bug reports.
 
-Pull requests are welcome.  
-Please open an issue for feature requests or bug reports.
+## License
 
-``pibooth-gallery`` is maintained by the community and designed for event
-photography workflows that require automation, reliability, and clean integration
-with cloud uploaders and gallery systems.
+MIT, see [LICENSE](LICENSE).
