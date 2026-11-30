@@ -40,6 +40,8 @@ its failsafe state). Every step is best-effort and independent of the others.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import tempfile
@@ -53,6 +55,7 @@ from pibooth.utils import LOGGER
 __version__ = "1.4.0"
 
 SECTION = "GALLERY"
+PBKDF2_ITERATIONS = 100000  # gallery-protect rejects hashes with more iterations than this
 
 try:
     _LANCZOS = Image.Resampling.LANCZOS
@@ -92,8 +95,9 @@ def pibooth_configure(cfg):
 
     # Gallery password (for the gallery-protect Cloudflare worker)
     add(SECTION, "gallery_secret", "",
-        "Optional password written (plain text, chmod 600) to <event folder>/.secrets for "
-        "gallery-protect; leave empty to write nothing")
+        "Optional password for gallery-protect. A plain password is replaced by a PBKDF2 hash "
+        "in this config at startup; the hash is written (chmod 600) to <event folder>/.secrets. "
+        "Leave empty to write nothing")
 
 
 def _opt(cfg, key, kind, default):
@@ -165,7 +169,7 @@ def pibooth_startup(cfg, app):
         "template": template,
         "output": _opt(cfg, "output", str, "gallery.html"),
         "base_url": base_url,
-        "secret": _opt(cfg, "gallery_secret", str, ""),  # never log this value
+        "secret": _protect_secret(app, cfg),  # PBKDF2 hash; never log this value
         "qrcode_suffix": qr_suffix,
         "qrcode_ext": qr_ext,
         "qrcode_save_path": qr_save_path,
@@ -192,6 +196,43 @@ def _safe(step: str, func, *args):
         LOGGER.warning("gallery: %s failed: %s", step, exc)
         LOGGER.debug("gallery: %s traceback", step, exc_info=True)
         return None
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _is_password_hash(value: str) -> bool:
+    """True for ``PBKDF2$<iterations>$<salt>$<hash>`` (the gallery-protect format)."""
+    parts = value.split("$")
+    return len(parts) == 4 and parts[0] == "PBKDF2" and parts[1].isdigit() and int(parts[1]) > 0
+
+
+def _hash_password(password: str) -> str:
+    """PBKDF2-SHA256 hash in the exact format gallery-protect creates and verifies."""
+    salt = os.urandom(16)
+    derived = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ITERATIONS, 32)
+    return "$".join(["PBKDF2", str(PBKDF2_ITERATIONS), _b64url(salt), _b64url(derived)])
+
+
+def _protect_secret(app, cfg) -> str:
+    """Return the gallery secret as a PBKDF2 hash, replacing a plain-text value in the config.
+
+    A plain-text ``gallery_secret`` is hashed and the hash written back to pibooth.cfg so the
+    plain text is not kept on disk (same idea as gallery-protect replacing a plain ``.secrets``).
+    If the config cannot be saved the hash is still used, so the plain text never reaches ``.secrets``.
+    """
+    secret = _opt(cfg, "gallery_secret", str, "").strip()
+    if not secret or _is_password_hash(secret):
+        return secret
+    hashed = _hash_password(secret)
+    try:
+        cfg.set(SECTION, "gallery_secret", hashed)
+        cfg.save()
+        LOGGER.info("gallery: gallery_secret hashed and saved to the config")
+    except Exception as exc:
+        LOGGER.warning("gallery: could not save hashed gallery_secret to config (plain text remains): %s", exc)
+    return hashed
 
 
 def _url_join(base: Optional[str], name: str) -> str:
@@ -331,7 +372,7 @@ def _update_manifest(found: Path, thumb: Path, qrcode: Optional[Path], gcfg: dic
 
 
 def _write_secret(found: Path, gcfg: dict) -> None:
-    """Write <event folder>/.secrets (plain text, 0600) when gallery_secret is set. Never logs the value."""
+    """Write <event folder>/.secrets (PBKDF2 hash, 0600) when gallery_secret is set. Never logs the value."""
     secret = gcfg.get("secret")
     if not secret:
         return

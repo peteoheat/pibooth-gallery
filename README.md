@@ -120,7 +120,7 @@ gallery_secret =
 | `template` | *(empty)* | Optional path to a gallery HTML template to copy beside the pictures. |
 | `output` | `gallery.html` | Filename for the copied template. |
 | `base_url` | *(empty)* | Base URL for manifest entries. Falls back to `[DOWNLOADER]` `base_url`. |
-| `gallery_secret` | *(empty)* | Optional gallery password for [gallery-protect](https://github.com/peteoheat/gallery-protect). When set, written as plain text to `.secrets` in the picture folder (mode `600`). Empty means no file is written. |
+| `gallery_secret` | *(empty)* | Optional gallery password for [gallery-protect](https://github.com/peteoheat/gallery-protect). When set, the hash is written to `.secrets` in the picture folder (mode `600`). A plain password is replaced by a PBKDF2 hash in the config at startup. Empty means no file is written. |
 
 ### Gallery password (gallery-protect)
 
@@ -129,7 +129,9 @@ If the gallery sits behind the gallery-protect Cloudflare Worker, set `gallery_s
 - The file is named exactly `.secrets` (lowercase, leading dot) and contains only the password. The Worker trims whitespace; an empty file causes a 500 "Event configuration error", so nothing is written when the option is empty.
 - The folder name must match the event name in the URL exactly (case matters).
 - The file is written atomically with `chmod 600`, and only rewritten when the password changes.
-- The password is never logged or written into any generated HTML. It is stored in plain text in `pibooth.cfg`, so protect that file too.
+- The password is hashed (PBKDF2-SHA256, 100000 iterations, random salt, format `PBKDF2$iterations$salt$hash`, identical to what gallery-protect creates). On startup a plain-text `gallery_secret` in `pibooth.cfg` is replaced with its hash, so the plain text is not kept on disk and `.secrets` only ever contains the hash. gallery-protect accepts the hash directly. Enter the plain password on the gallery's login page, not the hash.
+- To change the password, put a new plain-text value in `gallery_secret`; it is hashed on the next start. Note the plugin cannot recover the original password from the hash.
+- The password is never logged or written into any generated HTML.
 - Make sure your upload step (e.g. pibooth-rclone-upload) includes dotfiles, and that the web host does not serve `.secrets` publicly.
 
 ### QR code integration
