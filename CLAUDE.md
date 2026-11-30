@@ -24,6 +24,7 @@ Packaged for PyPI via `pyproject.toml` (setuptools, single module, `pibooth` ent
 | `privacy.html` | Privacy notice for event photobooth guests. Untracked. |
 | `robots.txt` | `Disallow: /` — keeps the hosted galleries out of search engines. Untracked. |
 | `pyproject.toml`, `MANIFEST.in` | PyPI packaging; version is read from `__version__`. Templates ship in the sdist only. |
+| `CHANGELOG.md` | Release notes, newest first (add an entry with each version bump). |
 | `README.md`, `LICENSE` | Docs (also the PyPI long description) and license. |
 
 ## Plugin architecture (`pibooth_gallery.py`)
