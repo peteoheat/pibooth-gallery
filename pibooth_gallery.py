@@ -90,6 +90,11 @@ def pibooth_configure(cfg):
     # Base URL
     add(SECTION, "base_url", "", "Optional base URL to prefix thumb/full entries and gallery links")
 
+    # Gallery password (for the gallery-protect Cloudflare worker)
+    add(SECTION, "gallery_secret", "",
+        "Optional password written (plain text, chmod 600) to <event folder>/.secrets for "
+        "gallery-protect; leave empty to write nothing")
+
 
 def _opt(cfg, key, kind, default):
     """Read a GALLERY option; on a bad value warn and use ``default`` instead of crashing startup."""
@@ -160,6 +165,7 @@ def pibooth_startup(cfg, app):
         "template": template,
         "output": _opt(cfg, "output", str, "gallery.html"),
         "base_url": base_url,
+        "secret": _opt(cfg, "gallery_secret", str, ""),  # never log this value
         "qrcode_suffix": qr_suffix,
         "qrcode_ext": qr_ext,
         "qrcode_save_path": qr_save_path,
@@ -212,7 +218,7 @@ def _make_thumbnail(src: Path, dst: Path, size, quality: int, keep_aspect: bool)
         im.save(dst, quality=quality)
 
 
-def _atomic_write_text(path: Path, text: str) -> bool:
+def _atomic_write_text(path: Path, text: str, mode: int = 0o644) -> bool:
     """Write ``path`` via a temp file + rename so readers (e.g. rclone) never see a partial file."""
     tmp = None
     try:
@@ -221,7 +227,7 @@ def _atomic_write_text(path: Path, text: str) -> bool:
                                          suffix=".tmp", delete=False) as fh:
             tmp = Path(fh.name)
             fh.write(text)
-        os.chmod(tmp, 0o644)  # NamedTemporaryFile creates 0600; keep files readable by a web server
+        os.chmod(tmp, mode)  # NamedTemporaryFile creates 0600; default keeps files readable by a web server
         os.replace(tmp, path)
         return True
     except Exception as exc:
@@ -324,6 +330,22 @@ def _update_manifest(found: Path, thumb: Path, qrcode: Optional[Path], gcfg: dic
         LOGGER.info("gallery: manifest updated %s (entries=%d)", manifest_path, len(manifest))
 
 
+def _write_secret(found: Path, gcfg: dict) -> None:
+    """Write <event folder>/.secrets (plain text, 0600) when gallery_secret is set. Never logs the value."""
+    secret = gcfg.get("secret")
+    if not secret:
+        return
+    destination = found.parent / ".secrets"
+    try:
+        if destination.is_file() and destination.read_text(encoding="utf-8").strip() == secret:
+            os.chmod(destination, 0o600)
+            return
+    except Exception:
+        pass  # unreadable/odd file: just rewrite it
+    if _atomic_write_text(destination, secret, mode=0o600):
+        LOGGER.info("gallery: wrote %s", destination)
+
+
 def _copy_template(found: Path, gcfg: dict) -> None:
     if not gcfg["template"]:
         return
@@ -372,6 +394,7 @@ def _process_picture(app) -> None:
         _safe("manifest update", _update_manifest, found, thumb, qrcode, gcfg)
 
     _safe("gallery page copy", _copy_template, found, gcfg)
+    _safe("gallery secret", _write_secret, found, gcfg)
 
 
 @pibooth.hookimpl(tryfirst=True)

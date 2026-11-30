@@ -103,6 +103,8 @@ template = /home/pi/gallery_template.html
 output = gallery.html
 
 base_url = https://example.com/event123/
+
+gallery_secret =
 ```
 
 | Option | Default | Description |
@@ -118,6 +120,17 @@ base_url = https://example.com/event123/
 | `template` | *(empty)* | Optional path to a gallery HTML template to copy beside the pictures. |
 | `output` | `gallery.html` | Filename for the copied template. |
 | `base_url` | *(empty)* | Base URL for manifest entries. Falls back to `[DOWNLOADER]` `base_url`. |
+| `gallery_secret` | *(empty)* | Optional gallery password for [gallery-protect](https://github.com/peteoheat/gallery-protect). When set, written as plain text to `.secrets` in the picture folder (mode `600`). Empty means no file is written. |
+
+### Gallery password (gallery-protect)
+
+If the gallery sits behind the gallery-protect Cloudflare Worker, set `gallery_secret` and the plugin writes `<event folder>/.secrets` after each picture:
+
+- The file is named exactly `.secrets` (lowercase, leading dot) and contains only the password. The Worker trims whitespace; an empty file causes a 500 "Event configuration error", so nothing is written when the option is empty.
+- The folder name must match the event name in the URL exactly (case matters).
+- The file is written atomically with `chmod 600`, and only rewritten when the password changes.
+- The password is never logged or written into any generated HTML. It is stored in plain text in `pibooth.cfg`, so protect that file too.
+- Make sure your upload step (e.g. pibooth-rclone-upload) includes dotfiles, and that the web host does not serve `.secrets` publicly.
 
 ### QR code integration
 
