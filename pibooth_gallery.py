@@ -52,7 +52,7 @@ import pibooth
 from PIL import Image
 from pibooth.utils import LOGGER
 
-__version__ = "1.5.0"
+__version__ = "1.5.1"
 
 SECTION = "GALLERY"
 PBKDF2_ITERATIONS = 100000  # gallery-protect rejects hashes with more iterations than this

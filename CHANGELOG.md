@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 - 2026-11-30
+
+- Packaging only: the sdist now includes `CHANGELOG.md`. No code changes.
+
 ## 1.5.0 - 2026-11-30
 
 - `gallery_secret` is now hashed: a plain-text value is replaced at startup by a PBKDF2-SHA256 hash (100000 iterations, random salt, `PBKDF2$iterations$salt$hash`), the same format gallery-protect creates and verifies.

@@ -16,7 +16,7 @@ Packaged for PyPI via `pyproject.toml` (setuptools, single module, `pibooth` ent
 
 | File | Purpose |
 |---|---|
-| `pibooth_gallery.py` | The whole plugin (renamed from `pibooth-gallery.py` so it is importable) (~380 lines, `__version__ = "1.5.0"`). |
+| `pibooth_gallery.py` | The whole plugin (renamed from `pibooth-gallery.py` so it is importable) (~380 lines, `__version__ = "1.5.1"`). |
 | `plain_gallery_template.html` | Single-image viewer page (not a grid). Reads `?img=<name or URL>` (or last URL path segment), resolves against `IMAGE_HOST_BASE`, shows download/open/share, zoom, and a QR panel when the name ends in `_pibooth.jpg` (looks for `_pibooth_qrcode.png`). |
 | `seasonal_snowflake_gallery_auto_update_template.html` | Grid gallery with snow animation, modal viewer with prev/next/swipe. Fetches `thumbs.json` and polls every 10s for new items. |
 | `candy_cane_lane_gallery.html` | Another seasonal grid gallery (same manifest contract, autoplay slideshow, `AUTOPLAY_DELAY`). Currently untracked. |
