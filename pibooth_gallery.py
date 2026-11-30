@@ -50,7 +50,7 @@ import pibooth
 from PIL import Image
 from pibooth.utils import LOGGER
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 
 SECTION = "GALLERY"
 
