@@ -49,10 +49,10 @@ from pathlib import Path
 from typing import Optional
 
 import pibooth
-from PIL import Image
+from PIL import Image, ImageSequence
 from pibooth.utils import LOGGER
 
-__version__ = "1.5.1"
+__version__ = "1.5.2"
 
 SECTION = "GALLERY"
 PBKDF2_ITERATIONS = 100000  # gallery-protect rejects hashes with more iterations than this
@@ -248,15 +248,29 @@ def _thumb_path(found: Path, suffix: str, output_folder: str) -> Path:
     return found.with_name(name)
 
 
+def _resize_thumbnail(image: Image.Image, size, keep_aspect: bool) -> Image.Image:
+    if keep_aspect:
+        image.thumbnail(size, _LANCZOS)
+        return image
+    return image.resize(size, _LANCZOS)
+
+
 def _make_thumbnail(src: Path, dst: Path, size, quality: int, keep_aspect: bool) -> None:
     with Image.open(src) as im:
+        if im.format == "GIF" and getattr(im, "is_animated", False):
+            frames = []
+            durations = []
+            options = {"loop": im.info["loop"]} if "loop" in im.info else {}
+            for frame in ImageSequence.Iterator(im):
+                # Pillow composites each frame before resizing, including partial updates.
+                frames.append(_resize_thumbnail(frame.convert("RGBA"), size, keep_aspect))
+                durations.append(frame.info.get("duration", 0))
+            frames[0].save(dst, save_all=True, append_images=frames[1:],
+                           duration=durations, disposal=2, **options)
+            return
         if dst.suffix.lower() in (".jpg", ".jpeg") and im.mode != "RGB":
             im = im.convert("RGB")  # JPEG cannot store alpha / palette modes
-        if keep_aspect:
-            im.thumbnail(size, _LANCZOS)
-        else:
-            im = im.resize(size, _LANCZOS)
-        im.save(dst, quality=quality)
+        _resize_thumbnail(im, size, keep_aspect).save(dst, quality=quality)
 
 
 def _atomic_write_text(path: Path, text: str, mode: int = 0o644) -> bool:

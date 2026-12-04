@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2 - 2026-12-04
+
+- GIF thumbnails now animate in the gallery grid and preserve frame timing and loop settings.
+
 ## 1.5.1 - 2026-11-30
 
 - Packaging only: the sdist now includes `CHANGELOG.md`. No code changes.
